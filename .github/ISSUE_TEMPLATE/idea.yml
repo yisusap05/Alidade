@@ -1,0 +1,16 @@
+name: Idea
+description: Something you would like Alidade to do, or to do better
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in any language. This page is public, so leave out anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like Alidade to do?
+      description: Tell what you would use it for, too. It helps to get it right.
+    validations:
+      required: true

@@ -1,0 +1,39 @@
+name: Format request
+description: A file Alidade can't convert yet, or can't turn into what you need
+title: "[Format] "
+labels: ["format"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If you came here from Alidade, the first two boxes are already filled in. Nothing about your file was sent: not its name, not what is inside.
+
+        You can write in any language.
+  - type: input
+    id: source
+    attributes:
+      label: What do you have?
+      placeholder: ".sldprt"
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: What do you need it as?
+      placeholder: "PDF"
+    validations:
+      required: true
+  - type: input
+    id: program
+    attributes:
+      label: Which program or device makes these files?
+      placeholder: "SolidWorks"
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything that would help
+      description: What you use it for, a link that explains the format, a free program that opens it, or a sample file with nothing private in it.
+  - type: markdown
+    attributes:
+      value: |
+        Files locked by copy protection, such as rented films or music from a streaming app, can't be converted, whatever their format.

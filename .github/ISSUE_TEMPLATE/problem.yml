@@ -1,0 +1,27 @@
+name: Something went wrong
+description: A conversion that fails, a window that looks odd, anything that doesn't do what it should
+title: "[Problem] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sorry about that, and thank you for telling. If you came here from Alidade, this is already filled in: read it, change what you like and send it.
+
+        You can write in any language. This page is public, so leave out anything private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What were you trying to do, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical details
+      description: The versions of Alidade and Windows, and the message you saw. Alidade fills this in for you.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else that would help
+      description: A screenshot, or a sample file with nothing private in it.

@@ -1,0 +1,32 @@
+name: Mac or Linux
+description: Want Alidade on your Mac or Linux computer? Let us know!
+title: "[Platform] "
+labels: ["platform"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Alidade is only for Windows for now. Every answer here helps to decide what comes next.
+        You can write in any language. This page is public, so leave out anything private.
+        Somebody already asked for yours? A thumbs up on that one counts just the same.
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where would you like to use Alidade?
+      options:
+        - Mac with Apple silicon
+        - Mac with Intel
+        - Linux
+        - Windows on ARM
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version or distribution?
+      placeholder: "macOS 15, Ubuntu 24.04 with GNOME..."
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you use it for?
+      description: The part you would miss the most, such as the wheel, Binder or a certain format.
