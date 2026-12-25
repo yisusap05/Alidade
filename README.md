@@ -12,7 +12,7 @@ A Windows desktop app that converts files between office formats, images, PDF, a
 
 ## Install
 
-1. Download **Alidade-Setup** from the [Releases page](https://github.com/yisusap05/Alidade/releases/latest) (about 97 MB). Later updates only download what changed, usually around 4 MB.
+1. Download **Alidade-Setup** from the [Releases page](https://github.com/yisusap05/Alidade/releases/latest). Later updates only download what changed, usually around 4 MB.
 2. Open it. The installer isn't digitally signed yet, so Windows may say it “protected your PC”: click **More info** and then **Run anyway**.
 3. It doesn't ask for administrator rights. Your files are converted on your PC and never uploaded. See [Privacy and security](#privacy-and-security).
 
