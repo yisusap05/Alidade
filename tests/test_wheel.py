@@ -98,7 +98,93 @@ class Examples(unittest.TestCase):
                     d = Wheel(Config())
                     d.open_item([path], with_focus=False)
                     self.assertTrue(phrases.as_action(phrase, [path], Config()) or d._search(phrase))
+                    for n in range(1, len(phrase) + 1):
+                        self.assertTrue(d._search(phrase[:n]), phrase[:n])
                     d.close_it()
+
+    def test_waiting_while_a_phrase_is_unfinished(self):
+        from alidade import phrases
+
+        QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as tmp:
+            photo = Path(tmp) / "a.jpg"
+            photo.write_bytes(b"x")
+            d = Wheel(Config())
+            d.open_item([photo])
+            self.addCleanup(d.close_it)
+            for phrase in ("as PDF and under 2 MB", "under 2 MB and as PDF", "no background and bigger", "in grayscale and at 1920 px", "como PDF y menos de 2 MB"):
+                for n in range(1, len(phrase) + 1):
+                    d._filter_by(phrase[:n])
+                    self.assertTrue(d.action_list, phrase[:n])
+                self.assertEqual((phrase, d.action_list[0].id), (phrase, "phrase"))
+            d._filter_by("as PDF and under 2")
+            self.assertEqual([(a.id, a.label, a.detail) for a in d.action_list], [("typing", "Keep typing", "Single PDF → …")])
+            before = dict(d.config.wheel_pinned)
+            QTest.keyClick(d, Qt.Key.Key_Return)
+            d._pin(0)
+            self.assertEqual((d.state, d.filter_text, d.config.wheel_pinned), ("choose", "as PDF and under 2", before))
+            for phrase in ("no sound", "as MP3", "for tiktok"):
+                d._filter_by(phrase)
+                self.assertEqual((phrase, d.action_list), (phrase, ()))
+            for nonsense in ("qqq", "as PDF qqq", "as PDF qqq and", "under 2 cows"):
+                d._filter_by(nonsense)
+                self.assertEqual((nonsense, d.action_list), (nonsense, ()))
+        for opening in phrases._BEGINNINGS:
+            located, left = phrases._parse_phrase(opening)
+            self.assertTrue(located, opening)
+            self.assertEqual((opening, phrases._left_over(left)), (opening, []))
+
+
+class ClosingRing(unittest.TestCase):
+    def setUp(self):
+        QApplication.instance() or QApplication([])
+        tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(tmp.cleanup)
+        self.photo = Path(tmp.name) / "photo.jpg"
+        self.photo.write_bytes(b"x")
+        self.d = Wheel(Config())
+        self.d.open_item([self.photo], with_focus=False)
+        self.d._animate = True
+        self.addCleanup(self.d.hide)
+        self.told = []
+        self.d.converted.connect(lambda _a, r: self.told.append(r))
+        self.d._last = (self.d.pages[0].actions[0], None)
+        self.good = ActionResult(outputs=[(self.photo, self.photo)])
+
+    def finish(self, result):
+        series = self.d._begin(1)
+        self.d._on_finished(series, result)
+
+    def test_a_tiny_file_still_fills_the_ring(self):
+        self.finish(self.good)
+        self.assertEqual((self.d.state, len(self.told)), ("work", 1))
+        seen = []
+        while self.d.state == "work" and len(seen) < 100:
+            seen.append(self.d._progress_seen)
+            self.d._frame_box()
+        self.assertEqual((self.d.state, self.d.result), ("end", self.good))
+        self.assertEqual(seen, sorted(seen))
+        self.assertTrue(any(0.4 < v < 0.6 for v in seen) and seen[-1] == 1.0)
+        self.assertLess(len(seen) * 16, 550)
+
+    def test_the_ring_goes_on_from_where_it_was(self):
+        series = self.d._begin(1)
+        self.d._progress_seen = 0.7
+        self.d._on_finished(series, self.good)
+        self.d._frame_box()
+        self.assertGreaterEqual(self.d._progress_seen, 0.7)
+
+    def test_no_waiting_without_animations_or_with_errors(self):
+        self.finish(ActionResult(errors=[(self.photo, "failed")]))
+        self.assertEqual(self.d.state, "end")
+        self.d._animate = False
+        self.finish(self.good)
+        self.assertEqual(self.d.state, "end")
+
+    def test_pressing_while_it_closes_shows_the_result(self):
+        self.finish(self.good)
+        self.d.cancel()
+        self.assertEqual((self.d.state, self.d.result), ("end", self.good))
 
 
 class OnFinished(unittest.TestCase):

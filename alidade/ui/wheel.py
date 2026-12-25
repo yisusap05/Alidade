@@ -5,6 +5,7 @@ import os
 import subprocess
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QFile, QMimeData, QPoint, QPointF, QRectF, Qt, QTimer, QUrl, Signal
@@ -44,6 +45,7 @@ R_INNER, R_OUTER = 104, 208
 R_VAR_INNER, R_VAR_OUTER = 216, 274
 R_LIMIT = 292
 R_TOPICS = 74
+RING_FRAMES = 26
 
 _MORE = Action("more", "More", "More options in this topic", "fmt", "", icon="\ue712")
 
@@ -155,6 +157,8 @@ class WheelWindow(QWidget):
         self._pressed: QPointF | None = None
         self._progress = 0.0
         self._progress_seen = 0.0
+        self._ready: ActionResult | None = None
+        self._closing_ring = (0, 0.0)
         self._count_of = (0, 0)
         self._downloading = ""
         self._first_run = False
@@ -397,7 +401,10 @@ class WheelWindow(QWidget):
         if phrase is not None and len(phrase.steps) == 1 and not phrase.steps[0]["label"] and exact_ones:
             phrase = None
         others = [a for a in all_ones if a not in exact_ones and (text in a.label.lower() or text in a.detail.lower())]
-        return tuple(([phrase] if phrase else []) + exact_ones + others)[:8]
+        found = tuple(([phrase] if phrase else []) + exact_ones + others)[:8]
+        if found or (typing := phrases.unfinished(filter_text, self.paths, self.config)) is None:
+            return found
+        return (replace(typing, detail=typing.detail or f"For example: “{EXAMPLES.get(common_family(self.paths), 'as PDF')}”"),)
 
     def _clear_highlight(self) -> None:
         self.highlight = self.variant = self.topic_highlight = -1
@@ -525,6 +532,8 @@ class WheelWindow(QWidget):
         if not 0 <= slice_index < len(actions):
             return
         action = actions[slice_index]
+        if action.id == "typing":
+            return
         if self.state == "end":
             self._final_action(action.id)
             return
@@ -576,6 +585,7 @@ class WheelWindow(QWidget):
         self.state = "work"
         self.notice = ""
         self._progress = self._progress_seen = 0.0
+        self._ready = None
         self._count_of = (0, total)
         self._clear_highlight()
         self._clock.start()
@@ -672,6 +682,9 @@ class WheelWindow(QWidget):
     def cancel(self) -> None:
         if self.state != "work":
             return
+        if self._ready is not None:
+            self._conclude(self._ready)
+            return
         self._stop.set()
         if self.work is not None:
             self.work.cancel()
@@ -695,10 +708,19 @@ class WheelWindow(QWidget):
                 self._chain += action.steps or [recipes.step(
                     action.id, variant.label if variant else "", variant.ext if variant else None,
                     **(variant.options if variant and not action.id.startswith("ed-") else {}))]
-        self._conclude(result)
+        self._close_ring(result)
+
+    def _close_ring(self, result: ActionResult) -> None:
+        if not self._animate or not self.isVisible() or result.errors or result.cancelled:
+            self._conclude(result)
+            return
+        self.work, self._ready = None, result
+        self._closing_ring = (0, self._progress_seen)
+        self._count_of = (self._count_of[1], self._count_of[1])
+        self._clock.start()
 
     def _conclude(self, result: ActionResult) -> None:
-        self.work = None
+        self.work = self._ready = None
         self.result = result
         self.state = "end"
         outputs = result.outputs
@@ -820,6 +842,8 @@ class WheelWindow(QWidget):
         if self.state != "choose" or not 0 <= slice_index < len(actions) or actions[slice_index] is _MORE:
             return
         action = actions[slice_index]
+        if action.id == "typing":
+            return
         listing = self.config.wheel_pinned.setdefault(common_family(self.paths), [])
         if action.id in listing:
             listing.remove(action.id)
@@ -1046,10 +1070,12 @@ class WheelWindow(QWidget):
             self._filter_by(self.filter_text + text)
 
     def _filter_by(self, text: str) -> None:
+        lit = self._glows[0] if self.filter_text and self.highlight == 0 and self._glows else 0.0
         self.filter_text = text
         self._clear_highlight()
         if text and self.action_list:
             self.highlight = 0
+            self._glows[0] = lit
             self._variants_slice = 0 if self.action_list[0].variants else -1
         self._clock.start()
         self.update()
@@ -1067,7 +1093,13 @@ class WheelWindow(QWidget):
         self._topic_glows = [zoom_in(b, float(i == self.topic_highlight), 0.35) for i, b in enumerate(self._topic_glows)]
         self._variant_glow = zoom_in(self._variant_glow, float(self._variants_slice >= 0), 0.35)
         self._glows = [zoom_in(b, float(i == self.highlight), 0.35) for i, b in enumerate(self._glows)]
-        if self.state == "work":
+        if self.state == "work" and self._ready is not None:
+            frame, since = self._closing_ring
+            self._closing_ring = (frame + 1, since)
+            self._progress_seen = since + (1 - since) * min(1.0, frame / RING_FRAMES)
+            if frame >= RING_FRAMES + 4:
+                self._conclude(self._ready)
+        elif self.state == "work":
             self._progress_seen += (self._progress - self._progress_seen) * 0.2
             self._phase = (self._phase + 5) % 360
         elif before == (self._entry, self._opening, self._variant_glow, tuple(self._glows), tuple(self._topic_glows)):

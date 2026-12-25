@@ -4,6 +4,7 @@ import itertools
 import re
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from . import recipes
@@ -97,6 +98,20 @@ _VERBS: tuple[tuple[str, str], ...] = (
     ("light", r"(?:make it )?(?:smaller|lighter)(?! than)|compress\w*|shrink\w*|reduce(?: the)? (?:file )?(?:size|weight)|optimi[sz]\w*"
      r"|(?:mas )?(?:liger[oa]|pequen[oa]|livian[oa])s?|(?:que )?(?:pese|ocupe)n? (?:poco|menos)(?! de)|comprim\w+|optimiz\w+|reduc\w+(?: el)? (?:peso|tamano)"),
 )
+_BEGINNINGS = (
+    "searchable", "clean scan", "without shadows", "no traces", "without metadata", "remove the location", "in grayscale", "black and white", "read the text",
+    "no background", "without background", "remove the background", "transparent background", "upscale it twice", "bigger", "larger", "sharper",
+    "improve the quality", "transcribe", "speech to text", "favicon", "sticker", "collage", "animated gif", "lithophane", "relief", "palette", "ascii",
+    "contact sheet", "read the qr code", "merge them into one", "join them", "combine them", "split by pages", "one per page", "extract the images",
+    "dark mode", "as pictures only", "long image", "no sound", "without sound", "mute", "stabilize", "for tiktok", "vertical", "boomerang", "slides",
+    "no silences", "remove the silences", "raise the volume", "ringtone", "nightcore", "slowed", "audiogram", "spectrogram", "audiobook", "measure",
+    "compress it", "smaller", "lighter", "shrink", "optimize", "for discord", "for whatsapp", "for email", "slow motion", "slower", "faster", "twice as fast",
+    "rotate to the right", "quality 80", "in 4k",
+    "que se pueda buscar", "sin sombras", "sin rastro", "sin metadatos", "en blanco y negro", "sacar el texto", "sin fondo", "quita el fondo", "mas grande",
+    "mejorar la calidad", "transcribir", "unir en uno", "juntar todo", "dividir por paginas", "sin sonido", "sin silencios", "camara lenta", "mas rapido",
+    "comprimir", "mas ligero", "para whatsapp", "para correo", "calidad 80",
+)
+_UNITS = ("kb", "mb", "megas", "gb", "gigas", "kbps", "px", "pixels", "pixeles", "degrees", "grados", "%")
 _EMPTY_ONES = set(
     "the an and of to in into with for on it its them this that these those make makes turn change convert converted put set save keep "
     "give get want i my please then first also every everything file files photo photos image images picture pictures document documents "
@@ -163,6 +178,32 @@ def _parse_phrase(text: str) -> tuple[list[Intent], str]:
     consume(rf"(?<!\w)(?:(?:en|a|como|in|to|into|as) (?:un |una |a |an )?)?\.?({which_ones})(?!\w)",
           lambda m: Intent("fmt", names[m[1]], m.start()) if names[m[1]] else None)
     return located, remainder
+
+
+def _left_over(remainder: str) -> list[str]:
+    return [p for p in re.findall(r"[^\W_]+", remainder) if p not in _EMPTY_ONES and not re.match(r"(?:met|pon|haz|dej|pas|guard|conv[ie]+rt)\w*$", p)]
+
+
+@lru_cache(1)
+def _openings() -> tuple[str, ...]:
+    names = {f.value for f in Format} | set(ALIAS) | set(_NAMES)
+    joined = (f"{link} {n}" for n in names for link in ("as", "as a", "as an", "to", "in", "into", "en", "a", "como"))
+    return (*_BEGINNINGS, *names, *joined, *_EMPTY_ONES)
+
+
+def _may_go_on(end: str) -> bool:
+    if number := re.fullmatch(r"\d+(?:[.,]\d*)? ?([a-z%]*)", end):
+        return any(unit.startswith(number[1]) and unit != number[1] for unit in _UNITS)
+    return end in _EMPTY_ONES or any(opening.startswith(end) and opening != end for opening in _openings())
+
+
+def understood_so_far(text: str) -> str | None:
+    words = _plan(text).split()
+    for cut in range(len(words) - 1, max(-1, len(words) - 6), -1):
+        before = " ".join(words[:cut])
+        if _may_go_on(" ".join(words[cut:])) and not _left_over(_parse_phrase(before)[1]):
+            return before
+    return None
 
 
 def _step(i: Intent, paths: list[Path], settings: dict[str, object]) -> dict | None:
@@ -238,7 +279,7 @@ def read(text: str, paths: list[Path], config: Config, available_ones: set[str] 
     if not listing or len(listing) > 6:
         return None
     available_ones = available_engines(config) if available_ones is None else available_ones
-    is_extra = [p for p in re.findall(r"[^\W_]+", remainder) if p not in _EMPTY_ONES and not re.match(r"(?:met|pon|haz|dej|pas|guard|conv[ie]+rt)\w*$", p)]
+    is_extra = _left_over(remainder)
     samples = recipes._one_of_each(paths)
     for order in itertools.permutations(listing):
         steps, is_ok = [], True
@@ -265,3 +306,10 @@ def as_action(text: str, paths: list[Path], config: Config, available_ones: set[
         return None
     recipe = {"id": "phrase", "name": "Do this", "steps": reading.steps}
     return recipes.as_action(recipe, paths, config, available_ones)
+
+
+def unfinished(text: str, paths: list[Path], config: Config, available_ones: set[str] | None = None) -> Action | None:
+    if (before := understood_so_far(text)) is None:
+        return None
+    action = as_action(before, paths, config, available_ones) if before else None
+    return Action("typing", "Keep typing", f"{action.detail} → …" if action else "", "recipe", "", icon="\ue765")

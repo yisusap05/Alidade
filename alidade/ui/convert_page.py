@@ -569,7 +569,9 @@ class Drawer(QFrame):
             rule = QFrame()
             rule.setObjectName("rule")
             self.listing.addWidget(rule)
-        if not self.chips:
+        if not self.chips and (typing := phrases.unfinished(text, page.selected, page.config)) is not None:
+            self.listing.addWidget(label(f"Keep typing. So far: {typing.detail}" if typing.detail else "Keep typing…"))
+        elif not self.chips:
             self.listing.addWidget(label("Nothing matches. Try with fewer words, or with a format: “pdf”."))
             if extensions := [e for e in dict.fromkeys(format_request.clean(r.suffix) for r in page.selected) if e][:3]:
                 self.listing.addWidget(page.request_link(extensions, text[:40]), 0, Qt.AlignmentFlag.AlignLeft)
