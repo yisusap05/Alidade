@@ -202,6 +202,7 @@ class Notices(unittest.TestCase):
             self.assertEqual(data.read_tables(path), {"t": (["a", "b"], [[1, 2], [3, 4]])})
 
     def test_engines_are_cached_for_a_while(self):
+        engines._seen_files.clear()
         with unittest.mock.patch.object(engines, "RECENT", 60), \
                 unittest.mock.patch.object(engines, "usable_ones", side_effect=[{"a"}, {"b"}, {"c"}]):
             c = Config()
@@ -505,8 +506,8 @@ class Data(Base):
             z.writestr("../📷escape_alidade.txt", "x")
         self.assertRaises(ConversionError, files.extract, odd, self.salt("cage2"))
         self.assertFalse((self.dir / "📷escape_alidade.txt").exists())
-        with self.assertRaisesRegex(ConversionError, "use ZIP"):
-            files.compress([odd], self.salt("p2.7z"))
+        again = files.extract(files.compress([odd, odd], self.salt("p2.7z")), self.salt("odd3"))
+        self.assertEqual({p.name for p in again.iterdir()}, {odd.name, f"{odd.stem} (2).zip"})
         bad_item = self.salt("bad.zip")
         with zipfile.ZipFile(bad_item, "w") as z:
             z.writestr("../../escape_alidade.txt", "x")
@@ -607,6 +608,7 @@ class Media(Base):
 
 
 class Office(Base):
+    @unittest.skipUnless(converters.locate_libreoffice(), "without LibreOffice")
     def test_several_documents_together(self):
         one, another = self.dir / "one", self.dir / "another"
         one.mkdir()
@@ -642,12 +644,25 @@ class Office(Base):
             self.assertFalse(converters.libreoffice_first_run())
             self.assertTrue((saved / "mark.txt").is_file())
 
+    @unittest.skipUnless(converters.locate_libreoffice(), "without LibreOffice")
+    def test_diagrams(self):
+        from tests.samples import visio
+
+        path = self.salt("plan.vsdx")
+        visio(path)
+        with pymupdf.open(self.a(path, "pdf")) as d:
+            self.assertIn("Pump station", d[0].get_text())
+            self.assertTrue(d[0].get_drawings())
+        self.a(path, "png")
+
+    @unittest.skipUnless(converters.locate_libreoffice(), "without LibreOffice")
     def test_libreoffice(self):
         docx = self.a(self.m["doc"], "docx")
         with pymupdf.open(self.a(docx, "pdf")) as d:
             self.assertIn("Chapter", d[0].get_text())
         self.a(self.m["table"], "ods")
 
+    @unittest.skipUnless(converters.locate_libreoffice(), "without LibreOffice")
     def test_txt_keeps_accents_in_any_encoding(self):
         for n, encoding in enumerate(("utf-8", "utf-8-sig", "cp1252", "utf-16")):
             with self.subTest(encoding):
@@ -657,6 +672,7 @@ class Office(Base):
                     self.assertIn("The café's crème brûlée, André", d[0].get_text())
                 self.assertIn("crème brûlée", self.a(txt, "html").read_text(encoding="utf-8"))
 
+    @unittest.skipUnless(find_pandoc(Config()), "without Pandoc")
     def test_rtf_carries_its_header(self):
         self.assertTrue(self.a(self.m["note"], "rtf").read_bytes().startswith(b"{\\rtf1"))
 

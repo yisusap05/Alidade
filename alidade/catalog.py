@@ -35,6 +35,13 @@ CATEGORIES: tuple[Category, ...] = (
         "libreoffice",
     ),
     Category(
+        "diagrams",
+        "Diagrams",
+        "Visio and OpenDocument drawings",
+        ("vsdx", "odg"),
+        "libreoffice",
+    ),
+    Category(
         "images",
         "Images",
         "JPG, PNG, WEBP, iPhone HEIC, camera RAW, AVIF, SVG, PSD and more",
@@ -120,10 +127,17 @@ CATEGORIES: tuple[Category, ...] = (
         "internal",
     ),
     Category(
+        "mail",
+        "Mail and calendar",
+        "Emails, Outlook messages, contacts and calendars",
+        ("eml", "msg", "vcf", "ics"),
+        "internal",
+    ),
+    Category(
         "legacy",
-        "Legacy formats",
-        "EPS and PostScript",
-        ("eps", "ps"),
+        "Print and illustration",
+        "Illustrator, EPS and PostScript",
+        ("ai", "eps", "ps"),
         "ghostscript",
     ),
 )

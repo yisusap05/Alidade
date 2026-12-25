@@ -27,6 +27,7 @@ from .kinds import (
     BOOK_FORMATS,
     MAP_FORMATS,
     DRAWING_FORMATS,
+    MAIL_FORMATS,
     SUBTITLE_FORMATS,
     VIDEO_FORMATS,
     Format,
@@ -94,7 +95,7 @@ def family(path: Path) -> str:
     for name, group in (
         ("image", IMAGE_FORMATS), ("video", VIDEO_FORMATS), ("audio", AUDIO_FORMATS),
         ("subtitles", SUBTITLE_FORMATS), ("3d", FORMATS_3D), ("map", MAP_FORMATS),
-        ("font", FONT_FORMATS), ("drawing", DRAWING_FORMATS), ("book", BOOK_FORMATS),
+        ("font", FONT_FORMATS), ("drawing", DRAWING_FORMATS), ("book", BOOK_FORMATS), ("mail", MAIL_FORMATS),
         ("data", DATA_SOURCE_FORMATS - {Format.XLSX}),
     ):
         if f in group:
@@ -284,6 +285,10 @@ TOOLS: dict[str, tuple[Action, ...]] = {
     ),
     "folder": (
         Action("dir-duplicates", "Duplicate photos", "Searches the whole folder and you choose which to delete", "tool", "", icon="\ue8c8", editor="duplicates"),
+    ),
+    "mail": (
+        Action("mail-attachments", "Attachments", "Everything attached to the email, in a new folder", "tool", FOLDER,
+               _h("mail", "attachments"), icon="\ue723", suffix=" (attachments)"),
     ),
     "file": (
         Action("zip-extract", "Extract", "Into a new folder", "tool", FOLDER,
@@ -481,7 +486,7 @@ _THEME_OF = {
     "Share": ("review", "size", "compress", "zip", "phone", "favicon", "binder", "shelf"),
 }
 _THEME_BY_TAIL = {queue: theme for theme, queues in _THEME_OF.items() for queue in queues}
-_EDIT = {"pdf": "Pages", "drawing": "Drawing", "map": "Drawing", "code": "Edit", "file": "Files", "folder": "Files"}
+_EDIT = {"pdf": "Pages", "drawing": "Drawing", "map": "Drawing", "code": "Edit", "mail": "Files", "file": "Files", "folder": "Files"}
 THEMES = ("Favorites", "Convert", "Pages", "Edit", "Drawing", "Files", "Text", "Protect", "Share", "Create", "Recipes")
 
 

@@ -117,7 +117,7 @@ class Mathcad(Base):
 
     def write(self, name: str, inside: str = "") -> Path:
         with zipfile.ZipFile(self.dir / name, "w") as z:
-            z.writestr("mathcad/worksheet.xml", f"<worksheet>{name}{inside}</worksheet>")
+            z.writestr(zipfile.ZipInfo("mathcad/worksheet.xml"), f"<worksheet>{name}{inside}</worksheet>")
         return self.dir / name
 
     def with_stand(self, *stands):
@@ -132,6 +132,7 @@ class Mathcad(Base):
         self.assertIsNone(mathcad._thread)
 
     def test_to_pdf_and_picture_with_a_single_mathcad(self):
+        mathcad._IDLE = 2.0
         stand = _Stand()
         starts = self.with_stand(stand)
         mathcad.convert(self.sheet, self.dir / "beam.pdf")

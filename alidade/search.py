@@ -22,7 +22,7 @@ INDEX = APP_DIR / "search.db"
 CHOICES = APP_DIR / "search.json"
 KINDS = {
     "PDF": {"pdf"},
-    "Documents": {"docx", "doc", "docm", "odt", "rtf", "txt", "md", "epub", "mobi", "html", "htm", "tex", "mcdx", "eml"},
+    "Documents": {"docx", "doc", "docm", "odt", "rtf", "txt", "md", "epub", "mobi", "html", "htm", "tex", "mcdx", "eml", "msg"},
     "Sheets": {"xlsx", "xls", "xlsm", "ods", "csv", "tsv"},
     "Slides": {"pptx", "ppt", "pptm", "odp"},
     "Photos": {f.value for f in IMAGE_FORMATS} | {"jpeg", "tif"},

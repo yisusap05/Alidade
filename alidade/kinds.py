@@ -98,6 +98,13 @@ class Format(Enum):
     DWG = "dwg"
     DWFX = "dwfx"
     MCDX = "mcdx"
+    EML = "eml"
+    MSG = "msg"
+    VCF = "vcf"
+    ICS = "ics"
+    AI = "ai"
+    VSDX = "vsdx"
+    ODG = "odg"
 
 
 CAMERA_RAW = (
@@ -122,6 +129,7 @@ ALIAS = {
     "ssa": "ass",
     "j2k": "jp2",
     "oxps": "xps",
+    "vsdm": "vsdx",
 }
 
 
@@ -422,7 +430,7 @@ _DATA_ORDER = [
 ]
 DATA_SOURCE_FORMATS = {
     Format.CSV, Format.TSV, Format.XLSX, Format.JSON, Format.JSONL,
-    Format.TOML, Format.SQLITE,
+    Format.TOML, Format.SQLITE, Format.VCF, Format.ICS,
 }
 DATA_TARGET_FORMATS = set(_DATA_ORDER)
 for _fmt in DATA_SOURCE_FORMATS:
@@ -455,6 +463,14 @@ TARGETS_BY_SOURCE[Format.DWG] = [Format.PDF, Format.PNG, Format.SVG, Format.DXF]
 TARGETS_BY_SOURCE[Format.DWFX] = [Format.PDF, Format.PNG, Format.JPG]
 
 TARGETS_BY_SOURCE[Format.MCDX] = [Format.PDF, Format.PNG, Format.JPG]
+
+TARGETS_BY_SOURCE[Format.AI] = [Format.PDF, Format.SVG, Format.PNG, Format.JPG]
+DIAGRAM_FORMATS = {Format.VSDX, Format.ODG}
+for _fmt in DIAGRAM_FORMATS:
+    TARGETS_BY_SOURCE[_fmt] = [Format.PDF, Format.PNG, Format.JPG]
+MAIL_FORMATS = {Format.EML, Format.MSG}
+for _fmt in MAIL_FORMATS:
+    TARGETS_BY_SOURCE[_fmt] = [Format.PDF, Format.HTML, Format.TXT]
 
 
 @dataclass(frozen=True)

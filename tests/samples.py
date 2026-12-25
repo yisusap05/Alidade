@@ -126,3 +126,29 @@ def create(folder: Path, with_average: bool = True) -> dict[str, Path]:
             r = run_action([ff, "-y", "-loglevel", "error", *args, str(path(name))])
             assert r.returncode == 0, r.stderr
     return m
+
+
+def visio(path: Path) -> None:
+    import zipfile
+
+    core, office = "http://schemas.openxmlformats.org", "http://schemas.microsoft.com/office/visio/2012/main"
+    links = lambda *rows: (f'<Relationships xmlns="{core}/package/2006/relationships">'
+                           + "".join(f'<Relationship Id="rId{n}" Type="http://schemas.microsoft.com/visio/2010/relationships/{kind}" Target="{target}"/>'
+                                     for n, (kind, target) in enumerate(rows, 1)) + "</Relationships>")
+    cells = lambda **values: "".join(f'<Cell N="{k}" V="{v}"/>' for k, v in values.items())
+    geometry = "".join(f'<Row T="{kind}" IX="{n}">{cells(X=x, Y=y)}</Row>'
+                       for n, (kind, x, y) in enumerate((("MoveTo", 0, 0), ("LineTo", 3, 0), ("LineTo", 3, 1), ("LineTo", 0, 1), ("LineTo", 0, 0)), 1))
+    shape = (f'<Shape ID="1" Type="Shape">{cells(PinX=4, PinY=6, Width=3, Height=1, LocPinX=1.5, LocPinY=0.5, LineWeight=0.02)}'
+             f'<Section N="Geometry" IX="0">{cells(NoFill=0, NoLine=0)}{geometry}</Section><Text>Pump station</Text></Shape>')
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        kinds = (("/visio/document.xml", "drawing.main"), ("/visio/pages/pages.xml", "pages"), ("/visio/pages/page1.xml", "page"))
+        z.writestr("[Content_Types].xml", f'<Types xmlns="{core}/package/2006/content-types"><Default Extension="rels" ContentType="application/'
+                   'vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+                   + "".join(f'<Override PartName="{part}" ContentType="application/vnd.ms-visio.{kind}+xml"/>' for part, kind in kinds) + "</Types>")
+        z.writestr("_rels/.rels", links(("document", "visio/document.xml")))
+        z.writestr("visio/document.xml", f'<VisioDocument xmlns="{office}"/>')
+        z.writestr("visio/_rels/document.xml.rels", links(("pages", "pages/pages.xml")))
+        z.writestr("visio/pages/pages.xml", f'<Pages xmlns="{office}" xmlns:r="{core}/officeDocument/2006/relationships"><Page ID="0" Name="One">'
+                   f'<PageSheet>{cells(PageWidth=8.5, PageHeight=11)}</PageSheet><Rel r:id="rId1"/></Page></Pages>')
+        z.writestr("visio/pages/_rels/pages.xml.rels", links(("page", "page1.xml")))
+        z.writestr("visio/pages/page1.xml", f'<PageContents xmlns="{office}"><Shapes>{shape}</Shapes></PageContents>')

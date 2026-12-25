@@ -22,7 +22,7 @@ WORD = {"docx", "docm", "dotx", "dotm"}
 EXCEL = {"xlsx", "xlsm", "xltx", "xltm"}
 POWERPOINT = {"pptx", "pptm", "potx", "ppsx"}
 OPEN_DOCUMENT = {"odt", "ods", "odp", "odg", "ott"}
-OTHERS = {"rtf", "eml", "mcdx", "dxf"}
+OTHERS = {"rtf", "eml", "msg", "mcdx", "dxf"}
 READABLE = PLAIN | WEB | BY_PAGES | WORD | EXCEL | POWERPOINT | OPEN_DOCUMENT | OTHERS
 
 _LARGEST_TEXT = 8_000_000
@@ -63,7 +63,7 @@ def read(path: Path) -> Iterator[Page]:
         yield from _pieces(_mathcad(path))
     elif ext == "dxf":
         yield from _pieces(_dxf(path))
-    elif ext == "eml":
+    elif ext in ("eml", "msg"):
         yield from _pieces(_mail(path))
     elif ext in PLAIN | WEB | {"rtf"}:
         text = _plain(path)
@@ -251,18 +251,9 @@ def _dxf(path: Path) -> str:
 
 
 def _mail(path: Path) -> str:
-    from email import policy
-    from email.parser import BytesParser
+    from .mail import text_of
 
-    with open(path, "rb") as f:
-        message = BytesParser(policy=policy.default).parse(f)
-    out = [f"{h}: {message[h]}" for h in ("Subject", "From", "To", "Date") if message[h]]
-    body = message.get_body(("plain", "html"))
-    if body is not None:
-        text = body.get_content()
-        out.append(_without_tags(text) if body.get_content_subtype() == "html" else text)
-    out += [a.get_filename() or "" for a in message.iter_attachments()]
-    return "\n".join(out)
+    return text_of(path)
 
 
 def _plain(path: Path) -> str:

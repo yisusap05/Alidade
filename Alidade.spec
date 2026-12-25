@@ -33,7 +33,7 @@ a = Analysis(
     + collect_data_files("ezdxf")
     + [item for package in ("pillow", "pymupdf", "pdf2docx") for item in copy_metadata(package)],
     hiddenimports=MODULES
-    + ["pythoncom", "win32api", "win32com.client", "win32com.shell.shell", "lxml.etree", "cv2",
+    + ["pythoncom", "win32api", "win32timezone", "win32com.client", "win32com.shell.shell", "lxml.etree", "cv2",
        "brotli", "rawpy", "pillow_heif"],
     excludes=["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtQml", "PySide6.QtQuick"],
 )

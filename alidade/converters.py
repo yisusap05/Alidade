@@ -26,6 +26,8 @@ from .processes import Cancelled, run_action, explain, current_task
 from .kinds import (
     FORMATS_3D,
     LEGACY_FORMATS,
+    DIAGRAM_FORMATS,
+    MAIL_FORMATS,
     AUDIO_FORMATS,
     DATA_TARGET_FORMATS,
     DATA_SOURCE_FORMATS,
@@ -1187,6 +1189,10 @@ def resolve_it(source: Format, target: Format) -> Route | None:
         return _own_one("cad", "from_dwfx", "pymupdf") if target in {f.PDF, f.PNG, f.JPG} else None
     if source == f.MCDX:
         return _own_one("mathcad", engine="mathcad") if target in {f.PDF, f.PNG, f.JPG} else None
+    if source == f.AI:
+        return _own_one("pdf", "from_illustrator", "pymupdf") if target in {f.PDF, f.SVG, f.PNG, f.JPG} else None
+    if source in MAIL_FORMATS:
+        return _own_one("mail") if target in {f.PDF, f.HTML, f.TXT} else None
     if source in LEGACY_FORMATS:
         return ("ghostscript", convert_with_ghostscript) if target in {f.PDF, f.JPG, f.PNG} else None
     if source in BOOK_FORMATS and target == f.PDF:
@@ -1213,7 +1219,7 @@ def resolve_it(source: Format, target: Format) -> Route | None:
         return "pandoc", convert_with_pandoc
     if source in EBOOK_FORMATS and target in {f.PDF, f.DOCX, f.TXT} | EBOOK_FORMATS:
         return "calibre", convert_with_calibre
-    if source in OFFICE_FORMATS:
+    if source in OFFICE_FORMATS | DIAGRAM_FORMATS:
         if target in {f.JPG, f.PNG}:
             return "libreoffice", convert_office_to_image
         if target in OFFICE_FORMATS:

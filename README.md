@@ -80,7 +80,7 @@ The original is never modified, and existing files are never overwritten.
 - **AI on your PC**: upscale photos, remove backgrounds and turn speech into text or subtitles. The last two download their model the first time.
 - **Phone**: send and receive files over Wi-Fi by scanning a code, with nothing to install on the phone. It uses plain HTTP inside your local network, so don't use it on public Wi-Fi.
 - **Work**: measurements of CAD drawings in Excel, comparison of two versions of a PDF or drawing, and invoices or receipts to Excel. Always double-check the figures.
-- **Documents and office**: PDF ↔ DOCX/XLSX/PPTX/JPG/PNG, DOC/DOCX/ODT/RTF/TXT, XLS/XLSX/ODS/CSV, PPT/PPTX/ODP.
+- **Documents and office**: PDF ↔ DOCX/XLSX/PPTX/JPG/PNG, DOC/DOCX/ODT/RTF/TXT, XLS/XLSX/ODS/CSV, PPT/PPTX/ODP. Visio diagrams (VSDX) and ODG drawings to PDF, PNG and JPG.
 - **Images**: JPG, PNG, WEBP, AVIF, BMP, GIF, TIFF, SVG, PSD and more; also to PDF, DOCX, XLSX and PPTX. Reads and writes HEIC (iPhone) and develops camera RAW (DNG, CR2, CR3, NEF, ARW...).
 - **Audio and video** (FFmpeg): MP3, WAV, FLAC, AAC, OGG, OPUS, WMA, M4A, AIFF, MP4, AVI, MKV, MOV, WMV, FLV, WEBM, MPEG and 3GP; audio extraction from video.
 - **Markup** (Pandoc): Markdown, HTML, LaTeX, reStructuredText, Org, AsciiDoc, DOCX, ODT, RTF, TXT and EPUB.
@@ -88,10 +88,12 @@ The original is never modified, and existing files are never overwritten.
 - **Surveying and maps**: put a UTM drawing or a table of survey points on Google Earth, or save it as a Shapefile, GeoPackage or DXF. Works with UTM, latitude/longitude and most `.prj` files; older datums such as NAD27 are refused instead of landing in the wrong place.
 - **Fix dates**: for a camera with the wrong time. Set the right one for a single photo and the rest move with it.
 - **Mathcad worksheets**: Mathcad Prime files (`.mcdx`) to PDF, PNG and JPG, with the Mathcad Prime you already have.
+- **Mail, contacts and calendars**: emails (`.eml`) and Outlook messages (`.msg`) to PDF, HTML or text, with their attachments in a folder. Nothing in the email is loaded from the internet. Contacts (`.vcf`) and calendars (`.ics`) to Excel, CSV and other tables.
+- **Illustrator** (`.ai`) to PDF, SVG, PNG and JPG, if it was saved with its PDF copy, which is the usual.
 - **CAD drawings**: DXF to PDF, PNG and SVG, and DWFx to PDF, PNG and JPG. DWG too, with the AutoCAD you already have (not the LT version; its window is never opened) or, without it, with LibreDWG. Saving as DWG needs AutoCAD.
 - **Creative**: lithophane and 3D relief from a photo, ASCII art, collage, contact sheet, complete favicon, color blindness simulation, spectrogram, highlighted code screenshots and audiobooks.
 - **Before sending a PDF**: *No traces* removes its author, notes, attachments and scripts, and *As pictures* leaves pages whose text can't be copied.
-- **Tools**: compress, resize, remove metadata, read text and QR codes, merge and split PDFs, remove silences, ZIP and SHA-256.
+- **Tools**: compress, resize, remove metadata, read text and QR codes, merge and split PDFs, remove silences, SHA-256, and make or open ZIP and 7Z; also opens RAR, TAR, GZ, XZ, ISO and CAB.
 - **Watch folders**: folders whose new files are converted automatically.
 - **Command line**: `python main.py --convert file format`; it also takes a tool (`img-lithophane`).
 
@@ -203,7 +205,7 @@ To convert from the command line:
 
 ## Development
 
-Contributions are welcome. Everything in the code is in English, except for the Spanish vocabulary the app understands: typed phrases (`alidade/phrases.py`) and invoices (`alidade/tools/invoices.py`).
+Contributions are welcome: [how to help](CONTRIBUTING.md). Everything in the code is in English, except for the Spanish vocabulary the app understands: typed phrases (`alidade/phrases.py`) and invoices (`alidade/tools/invoices.py`).
 
 ```powershell
 pip install -r requirements-dev.txt

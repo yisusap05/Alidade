@@ -121,6 +121,10 @@ def read_tables(source: Path) -> dict[str, Table]:
         if not tables:
             raise ConversionError("The database has no tables.")
         return tables
+    if ext in (".vcf", ".ics"):
+        from . import contacts
+
+        return {source.stem: _from_records(contacts.read(source))}
     data = _structure(source)
     if isinstance(data, list):
         return {source.stem: _from_records(data)}

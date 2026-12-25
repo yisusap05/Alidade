@@ -334,6 +334,24 @@ def document_to_pdf(source: Path, target: Path) -> Path:
     return target
 
 
+def from_illustrator(source: Path, target: Path) -> Path:
+    data = source.read_bytes()
+    if b"%PDF-" not in data[:1024]:
+        raise ConversionError("This drawing was saved without its PDF copy. In Illustrator, save it again with “Create PDF Compatible File” on.")
+    with tempfile.TemporaryDirectory(prefix="alidade-ai-", ignore_cleanup_errors=True) as tmp:
+        step = Path(tmp) / f"{source.stem}.pdf"
+        step.write_bytes(data)
+        kind = target.suffix.lower()
+        if kind == ".pdf":
+            return document_to_pdf(step, target)
+        if kind == ".svg":
+            return to_svg(step, target)
+        from ..converters import render_pdf_to_image
+        from ..kinds import format_of
+
+        return render_pdf_to_image(step, target, format_of(target)).output_path or target
+
+
 def _is_empty(page: pymupdf.Page) -> bool:
     return not (page.get_text().strip() or page.get_images() or page.get_drawings())
 

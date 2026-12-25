@@ -189,15 +189,34 @@ class Lookout(QObject):
             self.starts.emit(point)
 
 
-class Hotkey(QObject, QAbstractNativeEventFilter):
+class _KeyFilter(QAbstractNativeEventFilter):
+    def __init__(self, number: int, notify) -> None:
+        super().__init__()
+        self._number, self._notify = number, notify
+
+    def nativeEventFilter(self, _kind, message):
+        notice = wintypes.MSG.from_address(int(message))
+        if notice.message == _WM_HOTKEY and notice.wParam == self._number:
+            self._notify()
+            return True, 0
+        return False, 0
+
+
+class Hotkey(QObject):
     pressed = Signal()
     _ID = 0xC0
 
     def __init__(self, parent: QObject | None = None) -> None:
-        QObject.__init__(self, parent)
-        QAbstractNativeEventFilter.__init__(self)
+        super().__init__(parent)
         self._place_held = False
-        QCoreApplication.instance().installNativeEventFilter(self)
+        listener = _KeyFilter(self._ID, self.pressed.emit)
+        QCoreApplication.instance().installNativeEventFilter(listener)
+
+        def remove() -> None:
+            if app := QCoreApplication.instance():
+                app.removeNativeEventFilter(listener)
+
+        self.destroyed.connect(remove)
 
     def put(self, text: str) -> bool:
         self.take_away()
@@ -213,13 +232,6 @@ class Hotkey(QObject, QAbstractNativeEventFilter):
         if self._place_held:
             _u32.UnregisterHotKey(None, self._ID)
             self._place_held = False
-
-    def nativeEventFilter(self, _kind, message):
-        notice = wintypes.MSG.from_address(int(message))
-        if notice.message == _WM_HOTKEY and notice.wParam == self._ID:
-            self.pressed.emit()
-            return True, 0
-        return False, 0
 
 
 def _active_tab(main_window: int) -> int:

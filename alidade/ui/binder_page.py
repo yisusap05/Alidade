@@ -858,7 +858,10 @@ class BinderPage(QWidget):
                     if missing := states[id(item)] != "missing" and engine.needs(Path(item.path), config, available):
                         states[id(item)] = f"needs {missing}"
             finally:
-                self._states_ready.emit(mark, b, states)
+                try:
+                    self._states_ready.emit(mark, b, states)
+                except RuntimeError:
+                    pass
 
         threading.Thread(target=look, daemon=True, name="binder-look").start()
 

@@ -1,0 +1,93 @@
+name: Build and try
+
+on:
+  push:
+    branches: [main, try]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m unittest discover -v -s tests -t .
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: choco upgrade innosetup --yes --no-progress
+      - name: Build
+        shell: pwsh
+        env:
+          PYTHONHASHSEED: "0"
+        run: |
+          pyinstaller Alidade.spec --clean --noconfirm
+          if ($LASTEXITCODE) { exit 1 }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc /Q Alidade.iss
+          if ($LASTEXITCODE) { exit 1 }
+          & $iscc /Q /DSmall Alidade.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem installer | Get-FileHash -Algorithm SHA256 | Format-List
+      - name: Sample files
+        run: python dev_tools/make_samples.py samples
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: installer/*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samples
+          path: samples
+
+  try:
+    needs: installer
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: samples
+          path: samples
+      - name: Install, open, convert and uninstall
+        shell: powershell
+        run: |
+          Invoke-WebRequest -UseBasicParsing https://github.com/yisusap05/Alidade/releases/download/v0.5.0/Alidade-Setup-0.5.0.exe -OutFile older.exe
+          $setup = (Get-ChildItem installer\Alidade-Setup-*.exe).FullName
+          dev_tools\try_installer.ps1 -Setup $setup -Samples samples -Out report -Older "$PWD\older.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-${{ matrix.os }}
+          path: report

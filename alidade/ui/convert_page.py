@@ -26,7 +26,7 @@ from .widgets import ICONS, Flow, Switch, choose_files, label, font, empty_out
 _MIME = "application/x-alidade-action"
 _FORMATS, _TOOLS = 5, 6
 _WHAT_IS = {"pdf": "PDF", "image": "photo", "video": "video", "audio": "audio", "document": "document", "drawing": "drawing", "folder": "folder",
-           "book": "book", "3d": "3D model", "map": "map", "font": "font", "data": "data file", "file": "archive", "subtitles": "subtitle file"}
+           "book": "book", "mail": "email", "3d": "3D model", "map": "map", "font": "font", "data": "data file", "file": "archive", "subtitles": "subtitle file"}
 
 
 def show_in_folder(path: Path) -> None:

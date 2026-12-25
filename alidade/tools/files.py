@@ -1,17 +1,23 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
+import lzma
 import os
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 
 from ..processes import ConversionError, run_action, current_task
+from . import sevenzip
 
 EXTENSIONS = {"zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz", "zst", "iso", "cab", "jar", "cbz", "cbr"}
+_OWN_ONES = {".gz", ".tgz", ".bz2", ".xz", ".zst"}
 
 
 def _tar() -> str:
@@ -46,13 +52,8 @@ def compress(sources: list[Path], target: Path) -> Path:
     if not files:
         raise ConversionError("There are no files to compress.")
     if target.suffix.lower() == ".7z":
-        if len(used_ones) != len({r.name.lower() for r in sources}):
-            raise ConversionError("Some files have the same name: use ZIP, which numbers them.")
-        parts = [t for r in sources for t in ("-C", str(r.parent.resolve()), f"./{r.name}")]
-        if not all(_can_say(path) and _can_say(name) for path, name in files):
-            raise ConversionError("7Z doesn't work with emojis or other alphabets in the names: use ZIP.")
         with tempfile.TemporaryDirectory(dir=target.parent, prefix=".alidade-") as tmp:
-            _run_it([_tar(), "-a", "-cf", "a.7z", *parts], tmp)
+            sevenzip.create(files, Path(tmp) / "a.7z")
             os.replace(Path(tmp) / "a.7z", target)
         return target
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as package:
@@ -65,6 +66,8 @@ def compress(sources: list[Path], target: Path) -> Path:
 
 def extract(source: Path, folder: Path) -> Path:
     folder.mkdir(parents=True)
+    if source.suffix.lower() == ".7z" and _own_7z(source, folder):
+        return folder
     if zipfile.is_zipfile(source):
         with zipfile.ZipFile(source) as package:
             if any(m.flag_bits & 1 for m in package.infolist()):
@@ -81,10 +84,59 @@ def extract(source: Path, folder: Path) -> Path:
             source = Path("..", Path(tmp).name, link.name)
         else:
             source = source.resolve()
-        _run_it([_tar(), "-xf", str(source)], str(folder))
+        try:
+            _run_it([_tar(), "-xf", str(source)], str(folder))
+        except ConversionError:
+            if source.suffix.lower() not in _OWN_ONES:
+                raise
+            _empty(folder)
+            _extract_here(source if source.is_absolute() else Path(tmp) / source.name, folder)
     if not any(folder.iterdir()):
         raise ConversionError("The compressed file is empty.")
     return folder
+
+
+def _empty(folder: Path) -> None:
+    for path in folder.iterdir():
+        shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
+
+
+def _own_7z(source: Path, folder: Path) -> bool:
+    try:
+        sevenzip.extract(source, folder)
+    except sevenzip.Unsupported as e:
+        _empty(folder)
+        try:
+            _run_it([_tar(), "-xf", str(source.resolve())], str(folder))
+        except ConversionError:
+            raise e from None
+    if not any(folder.iterdir()):
+        raise ConversionError("The compressed file is empty.")
+    return True
+
+
+def _extract_here(source: Path, folder: Path) -> None:
+    ext = source.suffix.lower()
+    try:
+        with tarfile.open(source) as package:
+            package.extractall(folder, filter="data")
+        return
+    except tarfile.FilterError as e:
+        raise ConversionError("The compressed file tries to write outside its folder.") from e
+    except (tarfile.TarError, EOFError, OSError, ValueError, lzma.LZMAError, zlib.error):
+        _empty(folder)
+    openers = {".gz": "gzip", ".tgz": "gzip", ".bz2": "bz2", ".xz": "lzma", ".zst": "compression.zstd"}
+    try:
+        module = importlib.import_module(openers[ext])
+    except ImportError as e:
+        raise ConversionError("This kind of compressed file can't be opened here.") from e
+    try:
+        with module.open(source, "rb") as inside, (folder / source.stem).open("wb") as out:
+            while piece := inside.read(1 << 20):
+                current_task().verify()
+                out.write(piece)
+    except (EOFError, OSError, ValueError, lzma.LZMAError, zlib.error, module.__dict__.get("ZstdError", ValueError)) as e:
+        raise ConversionError("The compressed file is damaged.") from e
 
 
 def _extract_zip(package: zipfile.ZipFile, folder: Path) -> Path:
