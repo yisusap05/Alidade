@@ -24,6 +24,7 @@ img,video{height:auto}
 a{color:inherit}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
+*{-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
 h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.1;margin:0;text-wrap:balance}
 h2{font-size:clamp(32px,4.4vw,52px)}
@@ -929,7 +930,16 @@ const setDial = () => {
 };
 $('#swatches').innerHTML = ids.map(id => { const t = D.themes[id].css; return `<linearGradient id="t-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset=".5" stop-color="${D.themes[id].glass ? t.s2 : t.bg}"/><stop offset=".5" stop-color="${t.accent}"/></linearGradient>`; }).join('');
 
-for (const b of document.querySelectorAll('.button')) b.addEventListener('click', () => { b.nextElementSibling.textContent = 'The download is starting. If Windows warns you, click More info, then Run anyway.'; });
+for (const b of document.querySelectorAll('.button')) b.addEventListener('click', e => {
+  b.nextElementSibling.textContent = windows ? 'The download is starting. If Windows warns you, click More info, then Run anyway.' : 'The download is starting. Open it on a PC with Windows 10 or 11.';
+  if (windows) return;
+  e.preventDefault();
+  const old = $('#fetch');
+  if (old) old.remove();
+  const f = document.createElement('iframe');
+  f.id = 'fetch'; f.hidden = true; f.src = b.href;
+  document.body.append(f);
+});
 
 const scene = $('.scene'), shore = $('.shore');
 const place = () => {
