@@ -1,12 +1,10 @@
-<img src="dev_tools/logo.png" alt="" width="96">
+<a href="https://yisusap05.github.io/Alidade/"><img src="docs/alidade.webp" alt="Alidade: drag any file, drop it on what you need. Click to try it on the web." width="100%"></a>
 
 # Alidade
 
-**Every file, one turn away.**
+**Every file, one turn away.** [Try it on the web](https://yisusap05.github.io/Alidade/) or [download it for Windows](https://github.com/yisusap05/Alidade/releases/latest).
 
 A Windows desktop app that converts files between office formats, images, PDF, audio, video, markup, data, subtitles, maps, 3D models, fonts and CAD drawings. It comes with a **wheel** that opens next to the cursor while you drag files, like the arm of the surveying instrument it is named after: turn it and point at what you need.
-
-![The wheel, as it opens and with the formats for a photo](docs/wheel.png)
 
 > **On Mac or Linux?** Alidade is only for Windows for now. [Want it on yours? Let us know!](#want-alidade-on-mac-or-linux)
 
@@ -34,6 +32,8 @@ Drop files anywhere. Their pages show up on the left, the file itself in the mid
 - **Settings > Themes** has 16 themes, light, dark and glass, each with a choice of accent colors. The wheel can wear a different one from the window.
 
 ## The wheel
+
+![The wheel, as it opens and with the formats for a photo](docs/wheel.png)
 
 Alidade stays in the system tray. There are four ways to call the wheel:
 
@@ -217,7 +217,7 @@ Tests convert real files; those that need FFmpeg or Pandoc are skipped if they'r
 
 To package it, run `build.bat`: it leaves the program in `dist\Alidade\` and, with [Inno Setup 6](https://jrsoftware.org/isinfo.php), two installers in `installer\`, which don't ask for administrator rights. LibreOffice isn't bundled: the app downloads it when it's needed. The version number is only changed in `alidade/__init__.py`.
 
-The pictures of this page and the logo are drawn too: `dev_tools/make_screenshots.py` and `dev_tools/make_logo_images.py`.
+The still pictures of this page and the logo are drawn too: `dev_tools/make_screenshots.py` and `dev_tools/make_logo_images.py`.
 
 To publish with automatic updates, set `REPOSITORY = "user/repo"` in that same file and upload both files to a GitHub release tagged `vX.Y.Z`:
 
