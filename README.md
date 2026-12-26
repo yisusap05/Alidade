@@ -137,7 +137,7 @@ There is no server behind Alidade. Nobody, its author included, receives your fi
 
 | When | What for | What is sent |
 | --- | --- | --- |
-| Once a day | To ask GitHub for the latest version. Turn it off in **Settings > About** | An ordinary request, with nothing about you or your files |
+| Every few hours | To ask GitHub for the latest version. Turn it off in **Settings > About** | An ordinary request, with nothing about you or your files |
 | You install an engine | To download it from its project's page. It is a fixed version, and it isn't used unless its SHA-256 matches | The same |
 | You drag something from a website | To save that picture or file | The same, to that website |
 | You convert a web page, Markdown or similar | The pictures, styles and pages it includes from elsewhere are fetched, as when opening it in a browser. To PDF, it is Microsoft Edge that opens it, so its scripts run too. Don't convert pages you wouldn't open | The same, to the sites it links to |
@@ -228,7 +228,7 @@ To publish with automatic updates, set `REPOSITORY = "user/repo"` in that same f
 
 Updating a library, or using a new part of Python for the first time, changes the fingerprint: that release is downloaded whole, and the following ones are small again. The app checks the SHA-256 that GitHub provides before installing, and only installs when the button is pressed.
 
-The release notes are what people read: once a day the app checks for a new version and shows a card next to the clock with its number, size, date and the bullet points of those notes (the first five or six), plus *Update now*, *Later* and *Skip this version*. Write them as a short list, one improvement per line.
+The release notes are what people read: every few hours the app checks for a new version and shows a card next to the clock with its number, size, date and the bullet points of those notes (the first five or six), plus *Update now*, *Later* and *Skip this version*. Write them as a short list, one improvement per line.
 
 ## License
 

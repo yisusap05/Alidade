@@ -7,14 +7,19 @@ import time
 import unittest
 import unittest.mock
 import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from PIL import Image
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtNetwork import QLocalServer
 from PySide6.QtWidgets import QApplication
 
-from alidade import diary
+from alidade import diary, update
 from alidade.config import Config
+from alidade.processes import ConversionError
 from alidade.ui import handover
+from alidade.ui.resident import Resident
 from alidade.ui.watcher import Watcher
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -114,6 +119,125 @@ class Watch(unittest.TestCase):
         v = self.watch({str(self.dir): ["known.png"]})
         self.assertTrue(_wait(lambda: self.config.history and not v.is_busy))
         self.assertEqual([p.name for p in self.dir.glob("*.jpg")], ["meanwhile.jpg"])
+
+
+class QuickPass(unittest.TestCase):
+    def setUp(self):
+        self.app = QApplication.instance() or QApplication([])
+        self.user = f"test-{uuid.uuid4().hex}"
+        patch = unittest.mock.patch.dict(os.environ, {"LOGNAME": self.user})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def launch(self, *arguments):
+        code = "import sys; from alidade import start; start.interface = lambda *a, **k: 7; start.main(); "
+        return subprocess.Popen([sys.executable, "-c", code + "sys.exit(9)", *arguments], cwd=ROOT)
+
+    def test_the_running_copy_gets_every_click_and_file(self):
+        server = QLocalServer()
+        self.assertTrue(server.listen(f"Alidade-{self.user}"))
+        self.addCleanup(server.close)
+        heard = []
+
+        def serve():
+            while link := server.nextPendingConnection():
+                read = lambda e=link: [heard.append(json.loads(bytes(e.readLine().data()))) for _ in iter(e.canReadLine, False)]
+                link.readyRead.connect(read)
+                read()
+
+        server.newConnection.connect(serve)
+        file = str(ROOT / "ñandú é.txt")
+        for arguments in ([], ["--shell", file]):
+            process = self.launch(*arguments)
+            _wait(lambda: process.poll() is not None, 20)
+            self.assertEqual(process.returncode, 0)
+        _wait(lambda: len(heard) == 2, 5)
+        self.assertEqual(heard, [{"show": True}, {"wheel": [os.path.realpath(file)]}])
+
+    def test_with_nobody_running_it_opens_as_always(self):
+        self.assertEqual(self.launch().wait(20), 7)
+
+
+class NewVersion(unittest.TestCase):
+    def setUp(self):
+        from alidade.ui import card, release
+
+        self.app = QApplication.instance() or QApplication([])
+        self.cards = []
+
+        class Stand(QObject):
+            skipped, see_all = Signal(str), Signal()
+
+            def __init__(card_self, found, *_rest):
+                super().__init__()
+                self.cards.append(found.version)
+
+            setWindowIcon = appear = lambda *_: None
+
+        self.found, self.disturb = [], False
+        for where, name, value in ((Config, "save", lambda _s: None), (release, "ReleaseCard", Stand), (update, "search", self.search),
+                                   (card, "would_disturb", lambda: self.disturb), (handover, "CHANNEL", f"alidade-test-{uuid.uuid4().hex}")):
+            patch = unittest.mock.patch.object(where, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.asked = 0
+        self.config = Config(hotkey_enabled=False, drag_enabled=False)
+        self.resident = Resident(self.app, self.config)
+        self.addCleanup(self.resident.deleteLater)
+
+    def search(self):
+        self.asked += 1
+        answer = self.found[0] if self.found else None
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def look(self):
+        self.resident._look_for_version()
+        _wait(lambda: not self.resident._looking, 5)
+
+    def test_a_version_published_the_same_day_is_announced(self):
+        self.look()
+        self.look()
+        self.assertEqual((self.asked, self.cards), (1, []))
+        self.found = [update.Release("9.0.0", "https://x", 1, "0" * 64)]
+        self.config.last_check = f"{datetime.now() - timedelta(hours=5):%Y-%m-%dT%H:%M:%S}"
+        self.look()
+        self.assertEqual((self.asked, self.cards), (2, ["9.0.0"]))
+        self.resident._card = None
+        self.config.last_check = "2020-01-01"
+        self.look()
+        self.assertEqual(self.cards, ["9.0.0"])
+        self.config.last_check, self.config.last_notice = "2020-01-01", "9.0.0 2020-01-01"
+        self.look()
+        self.assertEqual(self.cards, ["9.0.0"] * 2)
+
+    def test_without_internet_it_tries_again(self):
+        self.found = [ConversionError("offline")]
+        self.look()
+        self.assertEqual(self.config.last_check, "")
+        self.look()
+        self.assertEqual(self.asked, 1)
+        self.resident._next_look = 0
+        self.found = [update.Release("9.0.0", "https://x", 1, "0" * 64)]
+        self.look()
+        self.assertEqual((self.asked, self.cards), (2, ["9.0.0"]))
+        self.assertTrue(self.config.last_check)
+
+    def test_it_waits_during_a_full_screen_and_is_not_forgotten(self):
+        self.disturb = True
+        self.found = [update.Release("9.0.0", "https://x", 1, "0" * 64)]
+        self.resident._look_for_version()
+        _wait(lambda: False, 0.4)
+        self.assertEqual((self.cards, self.config.last_check, self.resident._looking), ([], "", True))
+
+    def test_a_skipped_version_or_turned_off(self):
+        self.found = [update.Release("9.0.0", "https://x", 1, "0" * 64)]
+        self.config.skipped_version = "9.0.0"
+        self.look()
+        self.config.check_updates, self.config.last_check = False, ""
+        self.look()
+        self.assertEqual((self.asked, self.cards), (1, []))
 
 
 class Lightness(unittest.TestCase):

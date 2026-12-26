@@ -789,7 +789,7 @@ class Updates(QFrame):
         self.state.setObjectName("secondary")
         self.state.setWordWrap(True)
         content.addWidget(self.state)
-        self.automatic = QCheckBox("Check once a day and let me know")
+        self.automatic = QCheckBox("Let me know when there's a new version")
         self.automatic.setChecked(main_window.config.check_updates)
         self.automatic.toggled.connect(self._change)
         content.addWidget(self.automatic)

@@ -64,6 +64,21 @@ def convert_cli(source: str, target: str) -> int:
     return 0 if result.outputs else 1
 
 
+def pass_quickly(paths: list[str]) -> bool:
+    import ctypes
+    import json
+    from getpass import getuser
+
+    message = {"wheel": [os.path.realpath(p) for p in paths]} if paths else {"show": True}
+    try:
+        with open(rf"\\.\pipe\Alidade-{getuser()}", "r+b", buffering=0) as pipe:
+            ctypes.windll.user32.AllowSetForegroundWindow(-1)
+            pipe.write(json.dumps(message).encode() + b"\n")
+    except OSError:
+        return False
+    return True
+
+
 def interface(paths: list[str], keep_running: bool, handover: bool = False) -> int:
     from pathlib import Path
 
@@ -154,6 +169,9 @@ def main() -> None:
         from alidade import search
 
         search.serve()
+    files = arguments[1:] if arguments[:1] == ["--shell"] else []
+    if (files or not arguments) and pass_quickly(files):
+        sys.exit(0)
     if arguments[:1] == ["--shell"]:
         sys.exit(interface(arguments[1:], keep_running=True))
     if arguments == ["--handover"]:

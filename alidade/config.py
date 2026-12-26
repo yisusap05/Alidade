@@ -98,6 +98,7 @@ class Config:
     wheel_closes: bool = False
     check_updates: bool = True
     last_check: str = ""
+    last_notice: str = ""
     skipped_version: str = ""
     formats_settled: list[str] = field(default_factory=list)
     map_zone: str = ""
@@ -242,8 +243,9 @@ class Config:
             config.fits_last = {k: v for k, v in last_formats.items() if isinstance(v, str)}
         if isinstance(data.get("map_zone"), str):
             config.map_zone = data["map_zone"][:3]
-        if isinstance(data.get("last_check"), str):
-            config.last_check = data["last_check"]
+        for name in ("last_check", "last_notice"):
+            if isinstance(data.get(name), str):
+                setattr(config, name, data[name])
         last_one = data.get("wheel_last")
         if isinstance(last_one, dict):
             config.wheel_last = {k: v for k, v in last_one.items() if isinstance(v, str)}

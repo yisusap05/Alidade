@@ -26,10 +26,13 @@ from .watcher import Watcher
 
 _GROWTH = 15_000_000
 _SPARE = 12_000_000
+_LOOK_EVERY = 4 * 3600
+_LOOK_AGAIN = 10 * 60
 
 
 class Resident(QObject):
     _release = Signal(object)
+    _looked = Signal(bool)
 
     def __init__(self, application: QApplication, config: Config, seen_files: dict[str, list[str]] | None = None) -> None:
         super().__init__(application)
@@ -99,6 +102,9 @@ class Resident(QObject):
         self.auto_binder.failed.connect(lambda b, why: self.notify(f"“{b.title}” couldn't be updated", why.splitlines()[0], "Binder"))
         QTimer.singleShot(3000, self, self.auto_binder.apply)
         self._release.connect(self._announce)
+        self._looked.connect(self._after_look)
+        self._looking = False
+        self._next_look = 0.0
         self.shelf = None
         said = shelf.load()
         self._count_shelf(len(said["paths"]))
@@ -124,34 +130,56 @@ class Resident(QObject):
 
         try:
             available_engines(self.config)
+            from . import main_window
         except Exception:
             pass
 
     def _look_for_version(self) -> None:
         from .. import REPOSITORY
 
-        today = f"{datetime.now():%Y-%m-%d}"
-        if not REPOSITORY or not self.config.check_updates or self.config.last_check == today:
+        if not REPOSITORY or not self.config.check_updates or self._looking or time.time() < self._next_look:
             return
-        self.config.last_check = today
-        self.save()
+        try:
+            if 0 <= (datetime.now() - datetime.fromisoformat(self.config.last_check)).total_seconds() < _LOOK_EVERY:
+                return
+        except (ValueError, TypeError):
+            pass
+        self._looking = True
+        shown = f"{datetime.now():%Y-%m-%d}"
 
         def look() -> None:
             from ..update import search
 
             try:
-                if (release := search()) and release.version != self.config.skipped_version:
-                    self._release.emit(release)
+                release, well = search(), True
             except Exception:
+                release, well = None, False
+            try:
+                if release and release.version != self.config.skipped_version and self.config.last_notice != f"{release.version} {shown}":
+                    self._release.emit(release)
+                else:
+                    self._looked.emit(well)
+            except RuntimeError:
                 pass
 
-        threading.Thread(target=look, daemon=True).start()
+        threading.Thread(target=look, daemon=True, name="new-version").start()
+
+    def _after_look(self, well: bool) -> None:
+        self._looking = False
+        if well:
+            self.config.last_check = f"{datetime.now():%Y-%m-%dT%H:%M:%S}"
+            self.save()
+        else:
+            self._next_look = time.time() + _LOOK_AGAIN
 
     def _announce(self, release) -> None:
         from .card import would_disturb
         from .release import ReleaseCard
 
-        if self._quitting or self._card is not None:
+        if self._quitting:
+            return
+        if self._card is not None:
+            self._after_look(True)
             return
         if would_disturb() or self.wheel.state != "hidden":
             QTimer.singleShot(300_000, lambda: self._announce(release))
@@ -172,6 +200,8 @@ class Resident(QObject):
         self._card.see_all.connect(see_all)
         self._card.destroyed.connect(lambda: setattr(self, "_card", None))
         self._card.appear()
+        self.config.last_notice = f"{release.version} {datetime.now():%Y-%m-%d}"
+        self._after_look(True)
 
     def _offer_request(self, paths: list[Path]) -> None:
         missing = [e for e in unknown(paths) if e not in self._offered and e not in self.config.formats_settled]
